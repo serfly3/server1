@@ -1,0 +1,79 @@
+{
+  "allowedOrigins": [
+    "http://localhost:5000"
+  ],
+  "protectedRoutes": [
+    "/api/upload",
+    "/api/weeks/set-current",
+    "/api/weeks/:weekId"
+  ],
+  "authenticatedRoutes": [
+    "/admin",
+    "/dashboard",
+    "/upload",
+    "/weeks",
+    "/api/users",
+    "/api/admin/*"
+  ],
+  "publicRoutes": [
+    "/login",
+    "/api/auth/login",
+    "/api/auth/check",
+    "/api/auth/logout",
+    "/api/health",
+    "/api/schedule",
+    "/api/schedule/class/",
+    "/api/teachers/search",
+    "/api/teachers/",
+    "/api/teachers/list",
+    "/api/classes/list",
+    "/api/lists",
+    "/api/info",
+    "/api/last-update",
+    "/api/schedule/day/",
+    "/api/teachers/schedule",
+    "/api/teachers/stats",
+    "/api/raw",
+    "/api/weeks",
+    "/api/weeks/",
+    "/api/schedule/week/",
+    "/api/schedule/current",
+    "/api/weeks/info",
+    "/api/weeks/:weekId/info",
+    "/api/config/cors"
+  ],
+  "sessionSettings": {
+    "name": "schedule.sid",
+    "secret": "schedule-app-secret-key-2024",
+    "resave": false,
+    "saveUninitialized": false,
+    "cookie": {
+      "secure": false,
+      "httpOnly": true,
+      "sameSite": "lax",
+      "maxAge": 1200000
+    }
+  },
+  "corsSettings": {
+    "credentials": true,
+    "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    "allowedHeaders": [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "Accept",
+      "Origin",
+      "Access-Control-Request-Method",
+      "Access-Control-Request-Headers",
+      "Cookie",
+      "X-CSRF-Token"
+    ],
+    "exposedHeaders": [
+      "Content-Range",
+      "X-Content-Range",
+      "Set-Cookie",
+      "X-Total-Count"
+    ],
+    "maxAge": 86400
+  }
+}

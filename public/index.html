@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Сервер обработки Excel расписания</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>📊 Загрузка расписания школа №45</h1>
+        <p>Загрузите файл расписания и получите готовое JSON API</p>
+        <p style="font-size: 0.9rem; margin-top: 10px; opacity: 0.8">
+          Версия 4.0 с авторизацией и ролевой моделью
+        </p>
+      </div>
+
+      <div class="content">
+        <div class="upload-section">
+          <div class="section-title">
+            <i>📤</i>
+            <span>Загрузка файла с указанием недели</span>
+          </div>
+
+          <!-- Блок выбора недели -->
+          <div class="week-selector">
+            <h3>📅 Укажите информацию о неделе</h3>
+            <p style="color: #64748b; margin-bottom: 15px">
+              Эта информация поможет систематизировать расписания по неделям
+            </p>
+
+            <div class="week-inputs">
+              <div class="week-input-group">
+                <label for="weekNumber">Номер недели (опционально)</label>
+                <input
+                  type="number"
+                  id="weekNumber"
+                  placeholder="Например: 1"
+                  min="1"
+                  max="52"
+                />
+              </div>
+
+              <div class="week-input-group">
+                <label for="weekTitle">Название недели (опционально)</label>
+                <input
+                  type="text"
+                  id="weekTitle"
+                  placeholder="Например: 1 января - 7 января"
+                />
+              </div>
+            </div>
+
+            <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 15px">
+              Если оставить пустым, будет создана неделя с текущей датой
+            </p>
+          </div>
+
+          <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📁</div>
+            <div class="upload-text">
+              <h3>Перетащите Excel файл сюда</h3>
+              <p>или нажмите для выбора файла</p>
+              <p style="font-size: 0.8rem; margin-top: 10px; color: #94a3b8">
+                Поддерживаются файлы .xlsx, .xls (макс. 10MB)<br />
+                Файл сохраняется отдельно для каждой недели
+              </p>
+            </div>
+          </div>
+
+          <input type="file" id="fileInput" accept=".xlsx,.xls" />
+
+          <div style="text-align: center">
+            <button class="upload-btn" id="uploadBtn" disabled>
+              <span>📤 Загрузить файл для указанной недели</span>
+            </button>
+          </div>
+
+          <!-- Блок прогресса -->
+          <div
+            class="progress-container"
+            id="progressContainer"
+            style="display: none"
+          >
+            <div class="progress-bar">
+              <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">0%</div>
+          </div>
+
+          <!-- Сообщения -->
+          <div class="alert" id="message"></div>
+
+          <!-- Информация о выбранном файле -->
+          <div class="selected-file-info" id="selectedFileInfo">
+            <p><strong>Выбран файл:</strong> <span id="fileName"></span></p>
+            <p><strong>Размер:</strong> <span id="fileSize"></span></p>
+            <p>
+              <strong>Неделя:</strong> <span id="weekInfo">Не указана</span>
+            </p>
+          </div>
+
+          <!-- Информация о текущей неделе -->
+          <div id="currentWeekInfo" class="current-week-info">
+            <h4>
+              <span>📅 Текущая активная неделя</span>
+              <span class="week-badge">ТЕКУЩАЯ</span>
+            </h4>
+            <div id="currentWeekContent">
+              <p>Загрузка информации о текущей неделе...</p>
+            </div>
+          </div>
+
+          <!-- Список всех недель -->
+          <div class="weeks-list-container">
+            <div class="weeks-header">
+              <h4>📋 Все загруженные недели</h4>
+              <button class="refresh-btn" onclick="loadWeeksList()">
+                <span>🔄</span>
+                <span>Обновить</span>
+              </button>
+            </div>
+
+            <div class="weeks-list" id="weeksList">
+              <div id="weeksListContent">
+                <div class="no-weeks-message">
+                  <p>Нет загруженных недель</p>
+                  <p>Загрузите первое расписание</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <div class="tab-container">
+            <div class="tabs">
+              <div class="tab active" onclick="switchTab('endpoints')">
+                🔌 Все эндпоинты
+              </div>
+              <div class="tab" onclick="switchTab('lists')">📝 Списки</div>
+              <div class="tab" onclick="switchTab('weeks')">
+                📅 Управление неделями
+              </div>
+              <div class="tab" onclick="switchTab('info')">📊 Информация</div>
+            </div>
+
+            <!-- Вкладка с эндпоинтами -->
+            <div id="endpointsTab" class="tab-content active">
+              <div class="section-title">
+                <i>🔌</i>
+                <span>Все API эндпоинты</span>
+              </div>
+
+              <div style="margin-bottom: 20px">
+                <p style="color: #64748b; margin-bottom: 15px">
+                  Базовый URL: <code id="baseUrl">Загрузка...</code>
+                </p>
+              </div>
+
+              <h4 style="color: #334155; margin-bottom: 15px; margin-top: 20px">
+                🔐 Аутентификация и авторизация
+              </h4>
+              <div class="endpoints">
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/auth/login', 'POST')"
+                >
+                  <div>
+                    <span class="endpoint-method post">POST</span>
+                    <span class="endpoint-url">/api/auth/login</span>
+                  </div>
+                  <p class="endpoint-desc">Вход в систему</p>
+                  <div class="endpoint-note">Параметры: username, password</div>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/auth/logout', 'POST')"
+                >
+                  <div>
+                    <span class="endpoint-method post">POST</span>
+                    <span class="endpoint-url">/api/auth/logout</span>
+                  </div>
+                  <p class="endpoint-desc">Выход из системы</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/auth/check')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/auth/check</span>
+                  </div>
+                  <p class="endpoint-desc">Проверка статуса авторизации</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/users/me')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/users/me</span>
+                  </div>
+                  <p class="endpoint-desc">Информация о текущем пользователе</p>
+                  <div class="endpoint-note">Требуется авторизация</div>
+                </div>
+              </div>
+
+              <h4 style="color: #334155; margin-bottom: 15px; margin-top: 20px">
+                👥 Управление пользователями (только для админов)
+              </h4>
+              <div class="endpoints">
+                <div class="endpoint-card" onclick="openEndpoint('/api/users')">
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/users</span>
+                  </div>
+                  <p class="endpoint-desc">Список всех пользователей</p>
+                  <div class="endpoint-note">Только для администраторов</div>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/users', 'POST')"
+                >
+                  <div>
+                    <span class="endpoint-method post">POST</span>
+                    <span class="endpoint-url">/api/users</span>
+                  </div>
+                  <p class="endpoint-desc">Создать нового пользователя</p>
+                  <div class="endpoint-note">
+                    Параметры: username, password, email, role
+                  </div>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/users/1/role', 'PATCH')"
+                >
+                  <div>
+                    <span class="endpoint-method patch">PATCH</span>
+                    <span class="endpoint-url">/api/users/{userId}/role</span>
+                  </div>
+                  <p class="endpoint-desc">Изменить роль пользователя</p>
+                  <div class="endpoint-note">Только для администраторов</div>
+                </div>
+              </div>
+
+              <h4 style="color: #334155; margin-bottom: 15px; margin-top: 20px">
+                📤 Загрузка файлов (только для админов)
+              </h4>
+              <div class="endpoints">
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/upload', 'POST')"
+                >
+                  <div>
+                    <span class="endpoint-method post">POST</span>
+                    <span class="endpoint-url">/api/upload</span>
+                  </div>
+                  <p class="endpoint-desc">
+                    Загрузить Excel файл с расписанием для новой недели
+                  </p>
+                  <div class="endpoint-note">
+                    Параметры: weekNumber, weekTitle, excelFile
+                  </div>
+                </div>
+              </div>
+
+              <h4 style="color: #334155; margin-bottom: 15px; margin-top: 20px">
+                📅 Работа с неделями
+              </h4>
+              <div class="endpoints">
+                <div class="endpoint-card" onclick="openEndpoint('/api/weeks')">
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/weeks</span>
+                  </div>
+                  <p class="endpoint-desc">Список всех загруженных недель</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/schedule/current')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/schedule/current</span>
+                  </div>
+                  <p class="endpoint-desc">Расписание для текущей недели</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/schedule/week/week_123')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url"
+                      >/api/schedule/week/{weekId}</span
+                    >
+                  </div>
+                  <p class="endpoint-desc">Расписание по конкретной неделе</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/weeks/week_123/info')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/weeks/{weekId}/info</span>
+                  </div>
+                  <p class="endpoint-desc">Подробная информация о неделе</p>
+                </div>
+
+                <div class="endpoint-card" onclick="showWeekManagement()">
+                  <div>
+                    <span class="endpoint-method post">POST</span>
+                    <span class="endpoint-url">/api/weeks/set-current</span>
+                  </div>
+                  <p class="endpoint-desc">Установить текущую неделю</p>
+                  <div class="endpoint-note">
+                    Требуется: weekId (только для администраторов)
+                  </div>
+                </div>
+
+                <div class="endpoint-card" onclick="showDeleteWeek()">
+                  <div>
+                    <span class="endpoint-method delete">DELETE</span>
+                    <span class="endpoint-url">/api/weeks/{weekId}</span>
+                  </div>
+                  <p class="endpoint-desc">Удалить неделю</p>
+                  <div class="endpoint-note">Только для администраторов</div>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/raw/week/week_123')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/raw/week/{weekId}</span>
+                  </div>
+                  <p class="endpoint-desc">Скачать файл конкретной недели</p>
+                </div>
+              </div>
+
+              <h4 style="color: #334155; margin-bottom: 15px; margin-top: 20px">
+                📝 Списки учителей и классов
+              </h4>
+              <div class="endpoints">
+                <div class="endpoint-card" onclick="openEndpoint('/api/lists')">
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/lists</span>
+                  </div>
+                  <p class="endpoint-desc">
+                    Списки всех учителей и классов (текущая неделя)
+                  </p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/teachers/list')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/teachers/list</span>
+                  </div>
+                  <p class="endpoint-desc">Список всех учителей</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/classes/list')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/classes/list</span>
+                  </div>
+                  <p class="endpoint-desc">Список всех классов</p>
+                </div>
+              </div>
+
+              <h4 style="color: #334155; margin-bottom: 15px; margin-top: 20px">
+                👩‍🏫 Расписание учителей
+              </h4>
+              <div class="endpoints">
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/teachers/schedule')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/teachers/schedule</span>
+                  </div>
+                  <p class="endpoint-desc">Расписание всех учителей</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/teachers/stats')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/teachers/stats</span>
+                  </div>
+                  <p class="endpoint-desc">Статистика по учителям</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/teachers/search?q=Иванов')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url"
+                      >/api/teachers/search?q=Иванов</span
+                    >
+                  </div>
+                  <p class="endpoint-desc">Поиск учителей</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/teachers/Иванова%20И.И.')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url"
+                      >/api/teachers/{teacherName}</span
+                    >
+                  </div>
+                  <p class="endpoint-desc">Расписание конкретного учителя</p>
+                </div>
+              </div>
+
+              <h4 style="color: #334155; margin-bottom: 15px; margin-top: 20px">
+                👨‍🎓 Расписание классов
+              </h4>
+              <div class="endpoints">
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/schedule')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/schedule</span>
+                  </div>
+                  <p class="endpoint-desc">Полное расписание всех классов</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/schedule/class/10A')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url"
+                      >/api/schedule/class/{className}</span
+                    >
+                  </div>
+                  <p class="endpoint-desc">Расписание конкретного класса</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/schedule/day/monday')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url"
+                      >/api/schedule/day/{dayName}</span
+                    >
+                  </div>
+                  <p class="endpoint-desc">Расписание на день недели</p>
+                </div>
+              </div>
+
+              <h4 style="color: #334155; margin-bottom: 15px; margin-top: 20px">
+                📊 Информация и служебные
+              </h4>
+
+              <div class="endpoints">
+                <div class="endpoint-card" onclick="openEndpoint('/api/info')">
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/info</span>
+                  </div>
+                  <p class="endpoint-desc">Информация о файле и сервере</p>
+                </div>
+
+                <div class="endpoint-card" onclick="openEndpoint('/api/raw')">
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/raw</span>
+                  </div>
+                  <p class="endpoint-desc">Скачать файл текущей недели</p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/health')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/health</span>
+                  </div>
+                  <p class="endpoint-desc">Проверка состояния сервера</p>
+                </div>
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/last-update')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/last-update</span>
+                  </div>
+                  <p class="endpoint-desc">
+                    Информация о последнем обновлении файла
+                  </p>
+                </div>
+
+                <div
+                  class="endpoint-card"
+                  onclick="openEndpoint('/api/config/cors')"
+                >
+                  <div>
+                    <span class="endpoint-method get">GET</span>
+                    <span class="endpoint-url">/api/config/cors</span>
+                  </div>
+                  <p class="endpoint-desc">Конфигурация CORS сервера</p>
+                  <div class="endpoint-note">Только для чтения</div>
+                </div>
+              </div>
+
+              <div
+                style="
+                  margin-top: 30px;
+                  padding: 20px;
+                  background: #f8fafc;
+                  border-radius: 10px;
+                "
+              >
+                <h4 style="color: #334155; margin-bottom: 10px">
+                  🔐 Уровни доступа к API
+                </h4>
+                <p style="color: #475569; margin-bottom: 10px">
+                  <strong>Публичные маршруты (без авторизации):</strong><br />
+                  • /login, /api/auth/login, /api/auth/check,
+                  /api/auth/logout<br />
+                  • /api/health, /api/config/cors<br />
+                  • /api/schedule, /api/schedule/week/{weekId}, /api/weeks<br />
+                  • /api/teachers/*, /api/classes/*, /api/lists<br />
+                  • /api/raw, /api/raw/week/{weekId}, /api/info,
+                  /api/last-update
+                </p>
+                <p style="color: #475569; margin-bottom: 10px">
+                  <strong>Защищенные маршруты (требуют авторизации):</strong
+                  ><br />
+                  • /, /api/users/me
+                </p>
+                <p style="color: #475569">
+                  <strong
+                    >Административные маршруты (только для админов):</strong
+                  ><br />
+                  • /api/upload, /api/weeks/set-current, /api/weeks/{weekId}
+                  (DELETE)<br />
+                  • /api/users, /api/users/{userId}/role, /api/users (POST)
+                </p>
+              </div>
+            </div>
+
+            <!-- Вкладка со списками -->
+            <div id="listsTab" class="tab-content">
+              <div class="section-title">
+                <i>📝</i>
+                <span>Списки учителей и классов</span>
+              </div>
+
+              <div id="listsContent">
+                <div class="server-info">
+                  <p>
+                    После загрузки файла здесь будут отображаться списки
+                    учителей и классов для текущей недели
+                  </p>
+                  <p>Используйте эндпоинты:</p>
+                  <ul
+                    style="margin-left: 20px; margin-top: 10px; color: #475569"
+                  >
+                    <li>
+                      <code>/api/lists</code> - все списки (учителя и классы)
+                    </li>
+                    <li><code>/api/teachers/list</code> - список учителей</li>
+                    <li><code>/api/classes/list</code> - список классов</li>
+                  </ul>
+                  <button
+                    onclick="loadListsData()"
+                    style="
+                      margin-top: 15px;
+                      padding: 8px 16px;
+                      background: #3b82f6;
+                      color: white;
+                      border: none;
+                      border-radius: 6px;
+                      cursor: pointer;
+                    "
+                  >
+                    🔄 Загрузить списки
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Вкладка управления неделями -->
+            <div id="weeksTab" class="tab-content">
+              <div class="section-title">
+                <i>📅</i>
+                <span>Управление неделями расписания</span>
+              </div>
+
+              <div id="weeksManagementContent">
+                <div class="week-selector">
+                  <h3>📤 Загрузить новую неделю</h3>
+                  <p style="color: #64748b; margin-bottom: 15px">
+                    Загрузите файл расписания для новой недели
+                  </p>
+
+                  <div class="week-inputs">
+                    <div class="week-input-group">
+                      <label for="newWeekNumber">Номер недели</label>
+                      <input
+                        type="number"
+                        id="newWeekNumber"
+                        placeholder="Например: 1"
+                        min="1"
+                        max="52"
+                      />
+                    </div>
+
+                    <div class="week-input-group">
+                      <label for="newWeekTitle">Название недели</label>
+                      <input
+                        type="text"
+                        id="newWeekTitle"
+                        placeholder="Например: 1-я учебная неделя"
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    class="upload-area"
+                    style="margin-top: 20px"
+                    onclick="document.getElementById('newWeekFileInput').click()"
+                  >
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">
+                      <h3>Выберите файл для новой недели</h3>
+                      <p>Нажмите для выбора файла</p>
+                    </div>
+                  </div>
+
+                  <input
+                    type="file"
+                    id="newWeekFileInput"
+                    accept=".xlsx,.xls"
+                    style="display: none"
+                    onchange="handleNewWeekFileSelect(this.files[0])"
+                  />
+
+                  <div
+                    id="newWeekFileInfo"
+                    style="margin-top: 15px; display: none"
+                  >
+                    <p>
+                      <strong>Выбран файл:</strong>
+                      <span id="newWeekFileName"></span>
+                    </p>
+                    <p>
+                      <strong>Размер:</strong>
+                      <span id="newWeekFileSize"></span>
+                    </p>
+                  </div>
+
+                  <button
+                    id="newWeekUploadBtn"
+                    disabled
+                    style="
+                      margin-top: 20px;
+                      width: 100%;
+                      padding: 12px;
+                      background: #3b82f6;
+                      color: white;
+                      border: none;
+                      border-radius: 8px;
+                      cursor: pointer;
+                      font-size: 1rem;
+                    "
+                  >
+                    📤 Загрузить новую неделю
+                  </button>
+                </div>
+
+                <div class="weeks-list-container" style="margin-top: 30px">
+                  <div class="weeks-header">
+                    <h4>📋 Управление загруженными неделями</h4>
+                    <button class="refresh-btn" onclick="loadWeeksList()">
+                      <span>🔄</span>
+                      <span>Обновить</span>
+                    </button>
+                  </div>
+
+                  <div class="weeks-list">
+                    <div id="weeksManagementList">
+                      <div class="no-weeks-message">
+                        <p>Нет загруженных недель</p>
+                        <p>Загрузите первое расписание</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Вкладка информации -->
+            <div id="infoTab" class="tab-content">
+              <div class="section-title">
+                <i>📊</i>
+                <span>Информация о сервере</span>
+              </div>
+
+              <div id="infoContent">
+                <div class="server-info">
+                  <p>Загрузка информации о сервере...</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <p>
+          Сервер обработки расписания • Версия 4.0 • Авторизация • Ролевая
+          модель •
+          <span id="serverUrl">Загрузка...</span>
+        </p>
+        <p style="margin-top: 5px; font-size: 0.85rem">
+          Файлы хранятся отдельно для каждой недели в папке uploads/
+        </p>
+      </div>
+    </div>
+
+    <script>
+      // Глобальные переменные
+      const uploadArea = document.getElementById("uploadArea");
+      const fileInput = document.getElementById("fileInput");
+      const uploadBtn = document.getElementById("uploadBtn");
+      const selectedFileInfo = document.getElementById("selectedFileInfo");
+      const fileName = document.getElementById("fileName");
+      const fileSize = document.getElementById("fileSize");
+      const weekInfo = document.getElementById("weekInfo");
+      const progressContainer = document.getElementById("progressContainer");
+      const progressFill = document.getElementById("progressFill");
+      const progressText = document.getElementById("progressText");
+      const message = document.getElementById("message");
+      const serverUrl = document.getElementById("serverUrl");
+      const baseUrl = document.getElementById("baseUrl");
+      const currentWeekInfo = document.getElementById("currentWeekInfo");
+      const currentWeekContent = document.getElementById("currentWeekContent");
+      const weeksListContent = document.getElementById("weeksListContent");
+
+      // Для вкладки управления неделями
+      const newWeekFileInput = document.getElementById("newWeekFileInput");
+      const newWeekUploadBtn = document.getElementById("newWeekUploadBtn");
+      const newWeekFileInfo = document.getElementById("newWeekFileInfo");
+      const newWeekFileName = document.getElementById("newWeekFileName");
+      const newWeekFileSize = document.getElementById("newWeekFileSize");
+
+      let selectedFile = null;
+      let selectedNewWeekFile = null;
+
+      // Устанавливаем URL сервера
+      const currentUrl = window.location.origin;
+      serverUrl.textContent = currentUrl;
+      baseUrl.textContent = currentUrl;
+
+      // ========================================
+      // ФУНКЦИИ ДЛЯ РАБОТЫ С НЕДЕЛЯМИ
+      // ========================================
+
+      // Загрузка списка недель
+      async function loadWeeksList() {
+        try {
+          const response = await fetch("/api/weeks");
+          const data = await response.json();
+
+          if (data.success) {
+            renderWeeksList(data.weeks);
+            updateCurrentWeekInfo(data.currentWeek, data.weeks);
+          } else {
+            weeksListContent.innerHTML = `
+              <div class="no-weeks-message">
+                <p>Ошибка загрузки списка недель</p>
+                <p>${data.error || "Неизвестная ошибка"}</p>
+              </div>
+            `;
+          }
+        } catch (error) {
+          console.error("Ошибка загрузки списка недель:", error);
+          weeksListContent.innerHTML = `
+            <div class="no-weeks-message">
+              <p>Ошибка загрузки списка недель</p>
+              <p>${error.message}</p>
+            </div>
+          `;
+        }
+      }
+
+      // Отображение списка недель
+      function renderWeeksList(weeks) {
+        if (weeks.length === 0) {
+          weeksListContent.innerHTML = `
+            <div class="no-weeks-message">
+              <p>Нет загруженных недель</p>
+              <p>Загрузите первое расписание</p>
+            </div>
+          `;
+          return;
+        }
+
+        let html = "";
+        weeks.forEach((week) => {
+          const uploadedDate = new Date(week.uploadedAt);
+          const dateStr = uploadedDate.toLocaleDateString();
+          const timeStr = uploadedDate.toLocaleTimeString();
+
+          html += `
+            <div class="week-item ${week.isCurrent ? "current" : ""}">
+              <div class="week-item-content">
+                <div class="week-item-title">
+                  <span>${week.title}</span>
+                  ${
+                    week.isCurrent
+                      ? '<span class="week-badge">ТЕКУЩАЯ</span>'
+                      : ""
+                  }
+                </div>
+                <div class="week-item-meta">
+                  <span>ID: ${week.id}</span>
+                  <span>Номер: ${week.number || "не указан"}</span>
+                  <span>Загружена: ${dateStr} ${timeStr}</span>
+                </div>
+                <div class="week-item-stats">
+                  <div class="week-stat"><span>${
+                    week.stats.classes
+                  }</span> классов</div>
+                  <div class="week-stat"><span>${
+                    week.stats.teachers
+                  }</span> учителей</div>
+                  <div class="week-stat"><span>${formatFileSize(
+                    week.stats.fileSize
+                  )}</span></div>
+                </div>
+              </div>
+              <div class="week-item-actions">
+                <button class="week-btn view" onclick="viewWeek('${
+                  week.id
+                }')" title="Просмотреть">
+                  👁️
+                </button>
+                <button class="week-btn download" onclick="downloadWeek('${
+                  week.id
+                }')" title="Скачать файл">
+                  📥
+                </button>
+                ${
+                  !week.isCurrent
+                    ? `
+                  <button class="week-btn set-current" onclick="setCurrentWeek('${week.id}')" title="Сделать текущей">
+                    ⭐
+                  </button>
+                `
+                    : ""
+                }
+                <button class="week-btn delete" onclick="deleteWeek('${
+                  week.id
+                }', '${week.title}')" title="Удалить">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          `;
+        });
+
+        weeksListContent.innerHTML = html;
+      }
+
+      // Обновление информации о текущей неделе
+      function updateCurrentWeekInfo(currentWeekId, weeks) {
+        if (!currentWeekId || !weeks || weeks.length === 0) {
+          currentWeekInfo.style.display = "none";
+          return;
+        }
+
+        const currentWeek = weeks.find((w) => w.id === currentWeekId);
+        if (!currentWeek) {
+          currentWeekInfo.style.display = "none";
+          return;
+        }
+
+        const uploadedDate = new Date(currentWeek.uploadedAt);
+
+        currentWeekContent.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: start;">
+            <div>
+              <p><strong>Название:</strong> ${currentWeek.title}</p>
+              <p><strong>ID:</strong> ${currentWeek.id}</p>
+              <p><strong>Загружена:</strong> ${uploadedDate.toLocaleString()}</p>
+              <div class="week-stats" style="margin-top: 10px;">
+                <div class="week-stat"><span>${
+                  currentWeek.stats.classes
+                }</span> классов</div>
+                <div class="week-stat"><span>${
+                  currentWeek.stats.teachers
+                }</span> учителей</div>
+                <div class="week-stat"><span>${formatFileSize(
+                  currentWeek.stats.fileSize
+                )}</span></div>
+              </div>
+            </div>
+            <div style="text-align: right;">
+              <button onclick="openEndpoint('/api/schedule/current')" style="padding: 6px 12px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer; margin-bottom: 5px;">
+                📄 Показать расписание
+              </button>
+              <br>
+              <button onclick="openEndpoint('/api/raw')" style="padding: 6px 12px; background: #10b981; color: white; border: none; border-radius: 6px; cursor: pointer;">
+                📥 Скачать файл
+              </button>
+            </div>
+          </div>
+        `;
+
+        currentWeekInfo.style.display = "block";
+      }
+
+      // Установить текущую неделю
+      async function setCurrentWeek(weekId) {
+        try {
+          const response = await fetch("/api/weeks/set-current", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ weekId }),
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            showMessage(
+              `✅ Текущая неделя установлена: ${data.week.title}`,
+              "success"
+            );
+            loadWeeksList();
+          } else {
+            showMessage(`❌ Ошибка: ${data.error}`, "error");
+          }
+        } catch (error) {
+          showMessage(`❌ Ошибка сети: ${error.message}`, "error");
+        }
+      }
+
+      // Удалить неделю
+      async function deleteWeek(weekId, weekTitle) {
+        if (!confirm(`Вы уверены, что хотите удалить неделю "${weekTitle}"?`)) {
+          return;
+        }
+
+        try {
+          const response = await fetch(`/api/weeks/${weekId}`, {
+            method: "DELETE",
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            showMessage(`✅ Неделя удалена: ${weekTitle}`, "success");
+            loadWeeksList();
+          } else {
+            showMessage(`❌ Ошибка: ${data.error}`, "error");
+          }
+        } catch (error) {
+          showMessage(`❌ Ошибка сети: ${error.message}`, "error");
+        }
+      }
+
+      // Просмотреть неделю
+      function viewWeek(weekId) {
+        openEndpoint(`/api/schedule/week/${weekId}`);
+      }
+
+      // Скачать файл недели
+      function downloadWeek(weekId) {
+        window.open(`${currentUrl}/api/raw/week/${weekId}`, "_blank");
+      }
+
+      // Загрузить данные списков
+      async function loadListsData() {
+        try {
+          const response = await fetch("/api/lists");
+          const data = await response.json();
+
+          if (data.success) {
+            let html = `
+              <div style="margin-bottom: 20px;">
+                <p><strong>Всего учителей:</strong> ${
+                  data.teachers?.length || 0
+                }</p>
+                <p><strong>Всего классов:</strong> ${
+                  data.classes?.length || 0
+                }</p>
+                <p><strong>Источник:</strong> ${
+                  data.metadata?.sheetName || 'лист "Списки"'
+                }</p>
+              </div>
+            `;
+
+            if (data.teachers && data.teachers.length > 0) {
+              html += `<h4 style="color: #334155; margin-top: 25px; margin-bottom: 15px;">👩‍🏫 Учителя (${data.teachers.length})</h4>`;
+              html += `<div class="teachers-list" style="max-height: 200px; overflow-y: auto;">`;
+              data.teachers.forEach((teacher, index) => {
+                html += `
+                  <div class="list-item-row">
+                    <div class="list-index">${index + 1}</div>
+                    <div class="list-name">${teacher.name}</div>
+                  </div>
+                `;
+              });
+              html += `</div>`;
+            }
+
+            if (data.classes && data.classes.length > 0) {
+              html += `<h4 style="color: #334155; margin-top: 25px; margin-bottom: 15px;">👨‍🎓 Классы (${data.classes.length})</h4>`;
+              html += `<div class="teachers-list" style="max-height: 200px; overflow-y: auto;">`;
+              data.classes.forEach((cls, index) => {
+                html += `
+                  <div class="list-item-row">
+                    <div class="list-index">${index + 1}</div>
+                    <div class="list-name">${cls.name}</div>
+                  </div>
+                `;
+              });
+              html += `</div>`;
+            }
+
+            document.getElementById("listsContent").innerHTML = html;
+          } else {
+            document.getElementById("listsContent").innerHTML = `
+              <div class="server-info">
+                <p>Ошибка загрузки списков: ${data.error}</p>
+              </div>
+            `;
+          }
+        } catch (error) {
+          document.getElementById("listsContent").innerHTML = `
+            <div class="server-info">
+              <p>Ошибка загрузки списков: ${error.message}</p>
+            </div>
+          `;
+        }
+      }
+
+      // Загрузить информацию о сервере
+      async function loadServerInfo() {
+        try {
+          const response = await fetch("/api/info");
+          const data = await response.json();
+
+          if (data.success) {
+            let html = `
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div>
+                  <h4 style="color: #334155; margin-bottom: 10px;">📅 Текущая неделя</h4>
+            `;
+
+            if (data.weekInfo) {
+              html += `
+                <p><strong>Название:</strong> ${data.weekInfo.title}</p>
+                <p><strong>ID:</strong> ${data.weekInfo.id}</p>
+                <p><strong>Загружена:</strong> ${new Date(
+                  data.weekInfo.uploadedAt
+                ).toLocaleString()}</p>
+                <p><strong>Статус:</strong> ${
+                  data.weekInfo.isCurrent ? "✅ Текущая" : "⏸️ Не активна"
+                }</p>
+              `;
+            } else {
+              html += `<p>Нет активной недели</p>`;
+            }
+
+            html += `
+                </div>
+                <div>
+                  <h4 style="color: #334155; margin-bottom: 10px;">📊 Статистика</h4>
+            `;
+
+            if (data.scheduleInfo) {
+              html += `
+                <p><strong>Классов:</strong> ${
+                  data.scheduleInfo.totalClasses
+                }</p>
+                <p><strong>Листов:</strong> ${
+                  data.scheduleInfo.sheets?.length || 0
+                }</p>
+              `;
+            }
+
+            if (data.listsInfo) {
+              html += `
+                <p><strong>Учителей в списке:</strong> ${data.listsInfo.teachers}</p>
+                <p><strong>Классов в списке:</strong> ${data.listsInfo.classes}</p>
+              `;
+            }
+
+            if (data.fileInfo) {
+              html += `
+                <p><strong>Размер файла:</strong> ${
+                  data.fileInfo.sizeFormatted
+                }</p>
+                <p><strong>Обновлен:</strong> ${new Date(
+                  data.fileInfo.lastModified
+                ).toLocaleString()}</p>
+              `;
+            }
+
+            html += `
+                </div>
+              </div>
+              
+              <div style="margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 8px;">
+                <h4 style="color: #334155; margin-bottom: 10px;">🖥️ Информация о сервере</h4>
+                <p><strong>Время работы:</strong> ${formatUptime(
+                  data.serverInfo.uptime
+                )}</p>
+                <p><strong>Версия Node.js:</strong> ${
+                  data.serverInfo.nodeVersion
+                }</p>
+                <p><strong>Платформа:</strong> ${data.serverInfo.platform}</p>
+                <p><strong>Всего недель:</strong> ${
+                  data.serverInfo.totalWeeks || 0
+                }</p>
+              </div>
+            `;
+
+            document.getElementById("infoContent").innerHTML = html;
+          } else {
+            document.getElementById("infoContent").innerHTML = `
+              <div class="server-info">
+                <p>Ошибка загрузки информации: ${data.error}</p>
+              </div>
+            `;
+          }
+        } catch (error) {
+          document.getElementById("infoContent").innerHTML = `
+            <div class="server-info">
+              <p>Ошибка загрузки информации: ${error.message}</p>
+            </div>
+          `;
+        }
+      }
+
+      // Форматирование времени работы
+      function formatUptime(seconds) {
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${hours}ч ${minutes}м ${secs}с`;
+      }
+
+      // ========================================
+      // ТАБЫ
+      // ========================================
+
+      function switchTab(tabName) {
+        // Скрыть все табы
+        document.querySelectorAll(".tab-content").forEach((tab) => {
+          tab.classList.remove("active");
+        });
+        document.querySelectorAll(".tab").forEach((tab) => {
+          tab.classList.remove("active");
+        });
+
+        // Показать выбранный таб
+        document.getElementById(tabName + "Tab").classList.add("active");
+        event.currentTarget.classList.add("active");
+
+        // Загружаем данные для таба
+        if (tabName === "lists") {
+          loadListsData();
+        } else if (tabName === "weeks") {
+          loadWeeksManagementList();
+        } else if (tabName === "info") {
+          loadServerInfo();
+        }
+      }
+
+      // Загрузка списка недель для управления
+      async function loadWeeksManagementList() {
+        try {
+          const response = await fetch("/api/weeks");
+          const data = await response.json();
+
+          if (data.success) {
+            renderWeeksManagementList(data.weeks);
+          } else {
+            document.getElementById("weeksManagementList").innerHTML = `
+              <div class="no-weeks-message">
+                <p>Ошибка загрузки списка недель</p>
+                <p>${data.error || "Неизвестная ошибка"}</p>
+              </div>
+            `;
+          }
+        } catch (error) {
+          console.error("Ошибка загрузки списка недель:", error);
+          document.getElementById("weeksManagementList").innerHTML = `
+            <div class="no-weeks-message">
+              <p>Ошибка загрузки списка недель</p>
+              <p>${error.message}</p>
+            </div>
+          `;
+        }
+      }
+
+      // Отображение списка недель для управления
+      function renderWeeksManagementList(weeks) {
+        if (weeks.length === 0) {
+          document.getElementById("weeksManagementList").innerHTML = `
+            <div class="no-weeks-message">
+              <p>Нет загруженных недель</p>
+              <p>Загрузите первое расписание</p>
+            </div>
+          `;
+          return;
+        }
+
+        let html = "";
+        weeks.forEach((week) => {
+          const uploadedDate = new Date(week.uploadedAt);
+          const dateStr = uploadedDate.toLocaleDateString();
+          const timeStr = uploadedDate.toLocaleTimeString();
+
+          html += `
+            <div class="week-item ${week.isCurrent ? "current" : ""}">
+              <div class="week-item-content">
+                <div class="week-item-title">
+                  <span>${week.title}</span>
+                  ${
+                    week.isCurrent
+                      ? '<span class="week-badge">ТЕКУЩАЯ</span>'
+                      : ""
+                  }
+                </div>
+                <div class="week-item-meta">
+                  <span>ID: ${week.id}</span>
+                  <span>Номер: ${week.number || "не указан"}</span>
+                  <span>Загружена: ${dateStr} ${timeStr}</span>
+                </div>
+                <div class="week-item-stats">
+                  <div class="week-stat"><span>${
+                    week.stats.classes
+                  }</span> классов</div>
+                  <div class="week-stat"><span>${
+                    week.stats.teachers
+                  }</span> учителей</div>
+                  <div class="week-stat"><span>${formatFileSize(
+                    week.stats.fileSize
+                  )}</span></div>
+                </div>
+              </div>
+              <div class="week-item-actions">
+                <button class="week-btn view" onclick="openEndpoint('/api/schedule/week/${
+                  week.id
+                }')" title="Просмотреть расписание">
+                  📄
+                </button>
+                <button class="week-btn download" onclick="openEndpoint('/api/raw/week/${
+                  week.id
+                }')" title="Скачать файл">
+                  📥
+                </button>
+                ${
+                  !week.isCurrent
+                    ? `
+                  <button class="week-btn set-current" onclick="setCurrentWeek('${week.id}')" title="Сделать текущей">
+                    ⭐
+                  </button>
+                `
+                    : ""
+                }
+                <button class="week-btn delete" onclick="deleteWeek('${
+                  week.id
+                }', '${week.title}')" title="Удалить">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          `;
+        });
+
+        document.getElementById("weeksManagementList").innerHTML = html;
+      }
+
+      // ========================================
+      // ОБРАБОТКА ЗАГРУЗКИ ФАЙЛОВ
+      // ========================================
+
+      // Обработчики для основной формы
+      uploadArea.addEventListener("click", () => fileInput.click());
+
+      uploadArea.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        uploadArea.classList.add("dragover");
+      });
+
+      uploadArea.addEventListener("dragleave", () => {
+        uploadArea.classList.remove("dragover");
+      });
+
+      uploadArea.addEventListener("drop", (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove("dragover");
+
+        if (e.dataTransfer.files.length) {
+          handleFileSelect(e.dataTransfer.files[0]);
+        }
+      });
+
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files.length) {
+          handleFileSelect(e.target.files[0]);
+        }
+      });
+
+      // Обработка выбора файла для основной формы
+      function handleFileSelect(file) {
+        // Проверка типа файла
+        const validTypes = [
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/vnd.ms-excel",
+        ];
+
+        const validExtensions = [".xlsx", ".xls"];
+        const fileExtension = file.name
+          .substring(file.name.lastIndexOf("."))
+          .toLowerCase();
+
+        if (
+          !validTypes.includes(file.type) &&
+          !validExtensions.includes(fileExtension)
+        ) {
+          showMessage(
+            "Пожалуйста, выберите Excel файл (.xlsx или .xls)",
+            "error"
+          );
+          return;
+        }
+
+        // Проверка размера (10MB)
+        if (file.size > 10 * 1024 * 1024) {
+          showMessage(
+            "Файл слишком большой. Максимальный размер: 10MB",
+            "error"
+          );
+          return;
+        }
+
+        selectedFile = file;
+
+        // Обновляем информацию о неделе
+        const weekNumber = document.getElementById("weekNumber").value;
+        const weekTitle = document.getElementById("weekTitle").value;
+
+        let weekInfoText = "Не указана";
+        if (weekNumber || weekTitle) {
+          weekInfoText = `${weekNumber ? "Неделя " + weekNumber : ""}${
+            weekNumber && weekTitle ? " - " : ""
+          }${weekTitle || ""}`;
+        }
+
+        // Показываем информацию о файле
+        fileName.textContent = file.name;
+        fileSize.textContent = formatFileSize(file.size);
+        weekInfo.textContent = weekInfoText;
+        selectedFileInfo.style.display = "block";
+        uploadBtn.disabled = false;
+
+        showMessage(
+          'Файл выбран. Нажмите "Загрузить файл" для отправки на сервер',
+          "success"
+        );
+      }
+
+      // Обработка выбора файла для новой недели (вкладка управления)
+      function handleNewWeekFileSelect(file) {
+        // Проверка типа файла
+        const validTypes = [
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/vnd.ms-excel",
+        ];
+
+        const validExtensions = [".xlsx", ".xls"];
+        const fileExtension = file.name
+          .substring(file.name.lastIndexOf("."))
+          .toLowerCase();
+
+        if (
+          !validTypes.includes(file.type) &&
+          !validExtensions.includes(fileExtension)
+        ) {
+          alert("Пожалуйста, выберите Excel файл (.xlsx или .xls)");
+          return;
+        }
+
+        // Проверка размера (10MB)
+        if (file.size > 10 * 1024 * 1024) {
+          alert("Файл слишком большой. Максимальный размер: 10MB");
+          return;
+        }
+
+        selectedNewWeekFile = file;
+
+        // Показываем информацию о файле
+        newWeekFileName.textContent = file.name;
+        newWeekFileSize.textContent = formatFileSize(file.size);
+        newWeekFileInfo.style.display = "block";
+        newWeekUploadBtn.disabled = false;
+        newWeekUploadBtn.textContent = "📤 Загрузить новую неделю";
+      }
+
+      // Загрузка файла (основная форма)
+      uploadBtn.addEventListener("click", uploadFile);
+
+      async function uploadFile() {
+        if (!selectedFile) return;
+
+        const weekNumber = document.getElementById("weekNumber").value;
+        const weekTitle = document.getElementById("weekTitle").value;
+
+        const formData = new FormData();
+        formData.append("excelFile", selectedFile);
+        if (weekNumber) formData.append("weekNumber", weekNumber);
+        if (weekTitle) formData.append("weekTitle", weekTitle);
+
+        // Показываем прогресс
+        progressContainer.style.display = "block";
+        progressFill.style.width = "0%";
+        progressText.textContent = "0%";
+
+        // Отключаем кнопку
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = "<span>⏳ Загрузка...</span>";
+
+        try {
+          const response = await fetch("/api/upload", {
+            method: "POST",
+            body: formData,
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            showMessage(
+              `✅ Файл успешно загружен! Неделя: ${data.week.title}`,
+              "success"
+            );
+
+            // Сбрасываем форму
+            resetForm();
+
+            // Обновляем списки
+            loadWeeksList();
+            loadListsData();
+            loadServerInfo();
+          } else {
+            showMessage(`❌ Ошибка: ${data.error}`, "error");
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = "<span>📤 Повторить загрузку</span>";
+          }
+        } catch (error) {
+          showMessage(`❌ Ошибка сети: ${error.message}`, "error");
+          uploadBtn.disabled = false;
+          uploadBtn.innerHTML = "<span>📤 Повторить загрузку</span>";
+        } finally {
+          progressContainer.style.display = "none";
+        }
+      }
+
+      // Загрузка файла для новой недели (вкладка управления)
+      newWeekUploadBtn.addEventListener("click", uploadNewWeekFile);
+
+      async function uploadNewWeekFile() {
+        if (!selectedNewWeekFile) return;
+
+        const weekNumber = document.getElementById("newWeekNumber").value;
+        const weekTitle = document.getElementById("newWeekTitle").value;
+
+        const formData = new FormData();
+        formData.append("excelFile", selectedNewWeekFile);
+        if (weekNumber) formData.append("weekNumber", weekNumber);
+        if (weekTitle) formData.append("weekTitle", weekTitle);
+
+        // Отключаем кнопку
+        newWeekUploadBtn.disabled = true;
+        newWeekUploadBtn.textContent = "⏳ Загрузка...";
+
+        try {
+          const response = await fetch("/api/upload", {
+            method: "POST",
+            body: formData,
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            alert(`✅ Файл успешно загружен! Неделя: ${data.week.title}`);
+
+            // Сбрасываем форму
+            resetNewWeekForm();
+
+            // Обновляем списки
+            loadWeeksList();
+            loadWeeksManagementList();
+            loadServerInfo();
+          } else {
+            alert(`❌ Ошибка: ${data.error}`);
+            newWeekUploadBtn.disabled = false;
+            newWeekUploadBtn.textContent = "📤 Загрузить новую неделю";
+          }
+        } catch (error) {
+          alert(`❌ Ошибка сети: ${error.message}`);
+          newWeekUploadBtn.disabled = false;
+          newWeekUploadBtn.textContent = "📤 Загрузить новую неделю";
+        }
+      }
+
+      // Сброс основной формы
+      function resetForm() {
+        selectedFile = null;
+        fileInput.value = "";
+        selectedFileInfo.style.display = "none";
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML =
+          "<span>📤 Загрузить файл для указанной недели</span>";
+
+        // Очищаем поля недели
+        document.getElementById("weekNumber").value = "";
+        document.getElementById("weekTitle").value = "";
+      }
+
+      // Сброс формы новой недели
+      function resetNewWeekForm() {
+        selectedNewWeekFile = null;
+        newWeekFileInput.value = "";
+        newWeekFileInfo.style.display = "none";
+        newWeekUploadBtn.disabled = true;
+        newWeekUploadBtn.textContent = "📤 Загрузить новую неделю";
+
+        // Очищаем поля недели
+        document.getElementById("newWeekNumber").value = "";
+        document.getElementById("newWeekTitle").value = "";
+      }
+
+      // ========================================
+      // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+      // ========================================
+
+      function showMessage(text, type) {
+        message.textContent = text;
+        message.className = "alert " + type;
+        message.style.display = "block";
+
+        // Автоскрытие для успешных сообщений
+        if (type === "success") {
+          setTimeout(() => {
+            message.style.display = "none";
+          }, 5000);
+        }
+      }
+
+      function formatFileSize(bytes) {
+        if (bytes === 0) return "0 Bytes";
+        const k = 1024;
+        const sizes = ["Bytes", "KB", "MB", "GB"];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+      }
+
+      function openEndpoint(url, method = "GET") {
+        if (method === "POST" && url === "/api/upload") {
+          alert("Для загрузки файла используйте форму выше");
+          return;
+        }
+
+        if (url.includes("{weekId}")) {
+          alert("Замените {weekId} на реальный ID недели");
+          return;
+        }
+
+        if (url.includes("{teacherName}")) {
+          alert("Замените {teacherName} на реальное имя учителя");
+          return;
+        }
+
+        if (url.includes("{className}")) {
+          alert("Замените {className} на реальное название класса");
+          return;
+        }
+
+        if (url.includes("{dayName}")) {
+          alert("Замените {dayName} на день недели (monday, tuesday, и т.д.)");
+          return;
+        }
+
+        if (url.includes("{userId}")) {
+          alert("Замените {userId} на реальный ID пользователя");
+          return;
+        }
+
+        window.open(currentUrl + url, "_blank");
+      }
+
+      function showWeekManagement() {
+        alert(
+          "Для установки текущей недели отправьте POST запрос на /api/weeks/set-current с параметром weekId в теле запроса"
+        );
+      }
+
+      function showDeleteWeek() {
+        alert(
+          "Для удаления недели отправьте DELETE запрос на /api/weeks/{weekId}"
+        );
+      }
+
+      // ========================================
+      // ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ СТРАНИЦЫ
+      // ========================================
+
+      document.addEventListener("DOMContentLoaded", () => {
+        // Проверяем авторизацию
+        checkAuth();
+
+        // Устанавливаем URL сервера
+        serverUrl.textContent = currentUrl;
+        baseUrl.textContent = currentUrl;
+
+        // Загружаем данные
+        loadWeeksList();
+        loadListsData();
+        loadServerInfo();
+
+        // Автообновление каждые 30 секунд
+        setInterval(loadWeeksList, 30000);
+      });
+
+      // Проверка авторизации
+      async function checkAuth() {
+        try {
+          const response = await fetch("/api/auth/check", {
+            credentials: "include",
+          });
+          const data = await response.json();
+
+          if (!data.authenticated) {
+            window.location.href = "/login";
+          } else {
+            console.log("Пользователь авторизован:", data.user.username);
+          }
+        } catch (error) {
+          console.error("Ошибка проверки авторизации:", error);
+          window.location.href = "/login";
+        }
+      }
+    </script>
+  </body>
+</html>

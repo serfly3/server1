@@ -1,0 +1,20 @@
+{
+  "enabled": true,
+  "logLevels": [
+    "info",
+    "warning",
+    "error",
+    "security",
+    "admin"
+  ],
+  "logToConsole": true,
+  "logToFile": true,
+  "maxLogFileSize": 10485760,
+  "maxSessionLogAge": 2592000000,
+  "compressOldLogs": true,
+  "logUserActions": true,
+  "logAdminActions": true,
+  "logApiRequests": true,
+  "logErrors": true,
+  "sessionLogRetention": 100
+}

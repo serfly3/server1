@@ -1,0 +1,11 @@
+[
+  {
+    "id": 1,
+    "username": "serfly",
+    "password": "$2b$10$Sf0ML2XZkA7IRZ1J1NjZhOg3mYRBC.clDDZ4gAIG9dIAeoqKllMQS",
+    "email": "popovcergey2018@mail.ru",
+    "role": "user",
+    "createdAt": "2024-12-05T13:57:00.000Z",
+    "lastLogin": null
+  }
+]
