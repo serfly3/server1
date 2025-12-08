@@ -3,17 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Сервер обработки Excel расписания</title>
+    <title>Расписание 45 школа (админ📊)</title>
+    <link rel="shortcut icon" href="favicon.ico" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <div class="container">
       <div class="header">
         <h1>📊 Загрузка расписания школа №45</h1>
-        <p>Загрузите файл расписания и получите готовое JSON API</p>
-        <p style="font-size: 0.9rem; margin-top: 10px; opacity: 0.8">
-          Версия 4.0 с авторизацией и ролевой моделью
-        </p>
+        <!-- <p>Загружает только админстратор, если вы таким не являетесь и нашли лазейку в защите напишите в телеграмм: @serflyyy.<br /> ⚠️Если у вас плохой умысел, знайте все входы в админ панель сохраняются и данные о них записыватся.</p> -->
       </div>
 
       <div class="content">
@@ -60,8 +58,8 @@
           <div class="upload-area" id="uploadArea">
             <div class="upload-icon">📁</div>
             <div class="upload-text">
-              <h3>Перетащите Excel файл сюда</h3>
-              <p>или нажмите для выбора файла</p>
+              <h3>Нажмите для выбора файла</h3>
+              <p>или перетащите файл в это окно</p>
               <p style="font-size: 0.8rem; margin-top: 10px; color: #94a3b8">
                 Поддерживаются файлы .xlsx, .xls (макс. 10MB)<br />
                 Файл сохраняется отдельно для каждой недели
@@ -746,12 +744,11 @@
 
       <div class="footer">
         <p>
-          Сервер обработки расписания • Версия 4.0 • Авторизация • Ролевая
-          модель •
+          Сервер обработки расписания 
           <span id="serverUrl">Загрузка...</span>
         </p>
         <p style="margin-top: 5px; font-size: 0.85rem">
-          Файлы хранятся отдельно для каждой недели в папке uploads/
+          Файлы хранятся отдельно для каждой недели в папке uploads/ на сервере
         </p>
       </div>
     </div>
